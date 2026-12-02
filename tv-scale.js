@@ -3,7 +3,7 @@
 // spazio utile sia circa TARGET px CSS, e toglie il limite di larghezza delle colonne, così le schede occupano tutto lo schermo.
 // Sulle altre pagine non cambia nulla.
 (() => {
-  const PATH = /^\/dashboard-ufficio\/tv/;
+  const PATH = /^\/dashboard-ufficio\/tv(?!-media)/;   // la pagina Musica (tv-media) resta com era
   const TARGET = 1680;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~400 px (sotto, la scheda meteo si stringe troppo)
   const ZMIN = 0.3, ZMAX = 1.8;   // la TV ha una finestra di 960 px CSS: lo zoom è < 1 (rimpicciolisce) per avere 1680 px utili
   const root = document.documentElement;
