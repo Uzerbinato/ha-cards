@@ -4,7 +4,7 @@
 // Sulle altre pagine non cambia nulla.
 (() => {
   const PATH = /^\/dashboard-ufficio\/tv/;
-  const TARGET = 1480;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~340 px
+  const TARGET = 1680;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~400 px (sotto, la scheda meteo si stringe troppo)
   const ZMIN = 1, ZMAX = 1.8;
   const root = document.documentElement;
   let last = '';
