@@ -5,12 +5,12 @@
 (() => {
   const PATH = /^\/dashboard-ufficio\/tv/;
   const TARGET = 1680;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~400 px (sotto, la scheda meteo si stringe troppo)
-  const ZMIN = 1, ZMAX = 1.8;
+  const ZMIN = 0.3, ZMAX = 1.8;   // la TV ha una finestra di 960 px CSS: lo zoom è < 1 (rimpicciolisce) per avere 1680 px utili
   const root = document.documentElement;
   let last = '';
   function apply() {
     const on = PATH.test(location.pathname);
-    const z = 1; // zoom sospeso: misura prima lo schermo della TV (vedi report)
+    const z = on ? Math.min(ZMAX, Math.max(ZMIN, window.innerWidth / TARGET)) : 1;
     const key = on + '|' + z.toFixed(3);
     if (key === last) return; last = key;
     if (on) {
