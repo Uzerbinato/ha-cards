@@ -15,6 +15,19 @@ const acNum = (h, id) => { const s = id && h.states[id]; const v = s ? parseFloa
 const acFmt = (v, d = 0) => (v === null || v === undefined || isNaN(v) ? '–' : Number(v).toFixed(d).replace('.', ','));
 const acThou = (v) => (v === null || v === undefined || isNaN(v) ? '–' : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "'"));
 const AC_GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+// curva morbida monotona (Fritsch-Carlson): passa per i punti senza sbalzi oltre i valori misurati
+const acSmooth = (P, start) => {
+  const n = P.length; if (!n) return ''; const f = (v) => v.toFixed(1);
+  let d = (start === false ? 'L' : 'M') + f(P[0][0]) + ' ' + f(P[0][1]); if (n === 1) return d;
+  const dx = [], m = [], t = new Array(n);
+  for (let i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0]; m[i] = dx[i] ? (P[i + 1][1] - P[i][1]) / dx[i] : 0; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += ' C' + f(P[i][0] + h) + ' ' + f(P[i][1] + h * t[i]) + ' ' + f(P[i + 1][0] - h) + ' ' + f(P[i + 1][1] - h * t[i + 1]) + ' ' + f(P[i + 1][0]) + ' ' + f(P[i + 1][1]); }
+  return d;
+};
+// riduce i punti a una media per intervallo (le letture arrivano a gradini: la curva va tracciata sulle medie)
+const acBin = (pts, t0, t1, nb) => { const w = (t1 - t0) / nb, b = []; for (let i = 0; i < nb; i++) b.push([0, 0]); pts.forEach((p) => { const k = Math.floor((p[0] - t0) / w); if (k >= 0 && k < nb) { b[k][0] += p[1]; b[k][1]++; } }); const out = []; b.forEach((x, i) => { if (x[1]) out.push([t0 + (i + 0.5) * w, x[0] / x[1]]); }); return out; };
 
 const AC_CSS = `
   :host{display:block}
@@ -108,9 +121,13 @@ class AirCard extends HTMLElement {
     const x = (t) => padL + ((Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0)) * (W - padL);
     let line = '', area = '';
     if (pts.length > 1) {
-      const d = pts.map((p, i) => (i ? ' H' + x(p[0]).toFixed(1) + ' V' + f.y(p[1]).toFixed(1) : 'M' + x(p[0]).toFixed(1) + ' ' + f.y(p[1]).toFixed(1))).join('');
+      // media ogni 10 minuti (giornata) o ogni 5 minuti (scheda piccola), poi curva morbida fino al valore attuale
+      const span = Math.max(1, Math.min(now, t1) - t0), nb = Math.max(4, Math.round(span / (m === 'day' ? 600e3 : 300e3)));
+      const bins = acBin(pts, t0, Math.min(now, t1), nb); bins.push([now, pts[pts.length - 1][1]]);
+      const P = bins.map((p) => [x(p[0]), f.y(p[1])]);
+      const d = acSmooth(P);
       line = `<path d="${d}" fill="none" stroke="url(#acg${m})" stroke-width="2.2" stroke-linejoin="round"/>`;
-      area = `<path d="${d} V${H} H${x(pts[0][0]).toFixed(1)} Z" fill="url(#aca${m})"/>`;
+      area = `<path d="${d} V${H} H${P[0][0].toFixed(1)} Z" fill="url(#aca${m})"/>`;
     }
     const ticks = [];
     if (m === 'day') { for (let hh = 0; hh <= 24; hh += hourStep) { const tt = t0 + hh * 3600e3; if (tt > t1 + 1) break; ticks.push(`<text x="${x(tt)}" y="${H + 14}" text-anchor="${hh === 0 ? 'start' : 'middle'}">${hh}:00</text><line x1="${x(tt)}" x2="${x(tt)}" y1="0" y2="${H}" stroke="rgba(148,163,184,.08)"/>`); } }
@@ -124,8 +141,9 @@ class AirCard extends HTMLElement {
     const x = (t) => padL + ((t - t0) / (t1 - t0)) * (W - padL);
     let band = '', line = '';
     if (st.length > 1) {
-      band = `<path d="M${st.map((p) => x(p.t).toFixed(1) + ' ' + f.y(p.max).toFixed(1)).join(' L')} L${st.slice().reverse().map((p) => x(p.t).toFixed(1) + ' ' + f.y(p.min).toFixed(1)).join(' L')} Z" fill="#94a3b8" opacity=".16"/>`;
-      line = `<path d="M${st.map((p) => x(p.t).toFixed(1) + ' ' + f.y(p.mean).toFixed(1)).join(' L')}" fill="none" stroke="url(#acgweek)" stroke-width="2" stroke-linejoin="round"/>`;
+      const hi = st.map((p) => [x(p.t + 18e5), f.y(p.max)]), lo = st.map((p) => [x(p.t + 18e5), f.y(p.min)]).reverse(), me = st.map((p) => [x(p.t + 18e5), f.y(p.mean)]);
+      band = `<path d="${acSmooth(hi)} ${acSmooth(lo, false)} Z" fill="#94a3b8" opacity=".16"/>`;
+      line = `<path d="${acSmooth(me)}" fill="none" stroke="url(#acgweek)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
     const days = [];
     for (let i = 0; i < 7; i++) {
