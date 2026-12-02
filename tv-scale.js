@@ -10,7 +10,7 @@
   let last = '';
   function apply() {
     const on = PATH.test(location.pathname);
-    const z = on ? Math.min(ZMAX, Math.max(ZMIN, window.innerWidth / TARGET)) : 1;
+    const z = 1; // zoom sospeso: misura prima lo schermo della TV (vedi report)
     const key = on + '|' + z.toFixed(3);
     if (key === last) return; last = key;
     if (on) {
@@ -29,4 +29,13 @@
   window.addEventListener('resize', () => { last = ''; apply(); });
   setInterval(apply, 2000);
   apply();
+  // report della finestra sul TV (Android), per tarare lo zoom: scrive input_text.tv_viewport
+  let rep = 0;
+  setInterval(() => {
+    if (rep > 3 || !PATH.test(location.pathname) || !/Android/i.test(navigator.userAgent)) return;
+    const ha = document.querySelector('home-assistant'); const h = ha && ha.hass; if (!h) return;
+    rep++;
+    const v = innerWidth + 'x' + innerHeight + ' dpr' + devicePixelRatio + ' sw' + screen.width + ' vv' + (window.visualViewport ? Math.round(visualViewport.width) + '@' + visualViewport.scale : '-');
+    h.callService('input_text', 'set_value', { entity_id: 'input_text.tv_viewport', value: v.slice(0, 100) }).catch(() => {});
+  }, 5000);
 })();
