@@ -233,9 +233,10 @@ ${g ? `<div class="gate"><div class="ic"><ha-icon icon="mdi:gate"></ha-icon></di
 
 /* ---------------- ROBOT ---------------- */
 class VacuumCard extends Base {
-  _ents() { return [this._c.entity, this._c.battery, this._c.room, this._c.mop_type, this._c.schedule, this._c.fault, this._c.water_count, this._c.water_capacity].filter(Boolean); }
+  _ents() { return [this._c.entity, this._c.battery, this._c.room, this._c.mop_type, this._c.schedule, this._c.fault, this._c.water_count, this._c.water_capacity, this._c.water_refill].filter(Boolean); }
   _water() { const c = this._c; if (!c.water_count || !c.water_capacity) return ''; const n = parseFloat(this._st(c.water_count)), k = parseFloat(this._st(c.water_capacity)); if (isNaN(n) || isNaN(k)) return ''; return n >= k ? 'Acqua pulita probabilmente finita: riempire' : n >= k - 1 ? 'Riempire l\'acqua pulita prima della prossima pulizia' : ''; }
-  _fault() { const c = this._c; if (!c.fault) return ''; const v = String(this._st(c.fault) || '').trim(); if (!v || ['0', 'unknown', 'unavailable', 'none', ''].includes(v.toLowerCase())) return ''; const m = Object.assign({ 210030: 'Acqua pulita da riempire' }, c.faults || {}); return m[v] || 'Segnalazione del robot (codice ' + v + ')'; }
+  _fault() { const c = this._c; if (!c.fault) return ''; const v = String(this._st(c.fault) || '').trim(); if (!v || ['0', 'unknown', 'unavailable', 'none', ''].includes(v.toLowerCase())) return ''; if (v === '210030' && c.water_refill) { const fs = this._h.states[c.fault], rs = this._h.states[c.water_refill]; const tr = rs ? Date.parse(rs.state) : NaN; if (fs && !isNaN(tr) && tr > Date.parse(fs.last_changed)) return ''; }
+    const m = Object.assign({ 210030: 'Acqua pulita da riempire' }, c.faults || {}); return m[v] || 'Segnalazione del robot (codice ' + v + ')'; }
   _mopLab(v) { return { 1: 'ASP.', 2: 'LAV.', 3: 'ASP.+LAV.', 4: 'ASP. poi LAV.', Sweep: 'ASP.', Mop: 'LAV.', 'Sweep Mop': 'ASP.+LAV.', 'Sweep Before Mopping': 'ASP. poi LAV.' }[v] || ''; }
   _next() {
     const c = this._c; if (!c.schedule) return null; let j; try { j = JSON.parse(this._st(c.schedule)); } catch (e) { return null; }
