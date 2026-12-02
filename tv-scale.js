@@ -4,13 +4,15 @@
 // Sulle altre pagine non cambia nulla.
 (() => {
   const PATH = /^\/dashboard-ufficio\/tv(?!-media)/;   // la pagina Musica (tv-media) resta com era
-  const TARGET = 1800;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~400 px (sotto, la scheda meteo si stringe troppo)
+  const TARGET = 2300;           // pagine che devono stare tutte nello schermo (vista principale ecc.)
+  const TARGET_SCROLL = { '/dashboard-ufficio/tv-clima': 1800 };   // pagine che si possono scorrere: testi più grandi
+  const TGT = () => TARGET_SCROLL[location.pathname] || TARGET;           // larghezza utile in px CSS dopo lo zoom: 4 colonne da ~400 px (sotto, la scheda meteo si stringe troppo)
   const ZMIN = 0.3, ZMAX = 1.8;   // la TV ha una finestra di 960 px CSS: lo zoom è < 1 (rimpicciolisce) per avere 1800 px utili
   const root = document.documentElement;
   let last = '';
   function apply() {
     const on = PATH.test(location.pathname);
-    const z = on ? Math.min(ZMAX, Math.max(ZMIN, window.innerWidth / TARGET)) : 1;
+    const z = on ? Math.min(ZMAX, Math.max(ZMIN, window.innerWidth / TGT())) : 1;
     const key = on + '|' + z.toFixed(3);
     if (key === last) return; last = key;
     if (on) {
