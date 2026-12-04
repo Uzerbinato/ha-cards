@@ -106,7 +106,7 @@ class AirCard extends HTMLElement {
   // elenco compatto (modo compact): una riga per valore, sta anche a mezza larghezza
   _mini(t, u, b) {
     const c = this._c, r = (e, l, v) => `<div class="mi" data-e="${acEsc(e)}"><span>${l}</span><b>${v}</b></div>`;
-    return `<div class="mini">${c.temperature ? r(c.temperature, 'Temperatura', acFmt(t, 1) + '<small> °C</small>') : ''}${c.humidity ? r(c.humidity, 'Umidità', acFmt(u) + '<small> %</small>') : ''}${c.battery ? r(c.battery, 'Batteria', acFmt(b) + '<small> %</small>') : ''}</div>`;
+    return `<div class="mini">${c.temperature ? r(c.temperature, 'Temp.', acFmt(t, 1) + '<small> °C</small>') : ''}${c.humidity ? r(c.humidity, 'Umidità', acFmt(u) + '<small> %</small>') : ''}${c.battery ? r(c.battery, 'Batteria', acFmt(b) + '<small> %</small>') : ''}</div>`;
   }
   _kpis(t, u, b) {
     const c = this._c;
