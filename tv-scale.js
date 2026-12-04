@@ -31,6 +31,37 @@
   window.addEventListener('resize', () => { last = ''; apply(); });
   setInterval(apply, 2000);
   apply();
+  // testi più grandi nelle schede della vista principale della TV, senza cambiare dimensioni e posizione delle schede:
+  // un foglio di stile aggiunto (adoptedStyleSheets) allo shadow DOM di ogni scheda, che resta anche quando la scheda si ridisegna
+  const BIG_PATH = '/dashboard-ufficio/tv';
+  const BIG = {
+    'meteo-hero-card': `.stx{font-size:.98em;padding:2px 10px}.rm span{font-size:.86em}.rm i{font-size:.9em}.day{font-size:.92em}.day span{font-size:.95em}.mm{font-size:1em}.cond{font-size:1.08em}.chip{font-size:1em;padding:3px 10px}.mtr .ml{font-size:.95em}.sub{font-size:1.1em}`,
+    'house-alerts-card': `.t{font-size:17px}.s{font-size:15px}ha-card{padding:4px 14px}`,
+    'energy-hud-card': `.ttl{font-size:17px}.live{font-size:15px}.k{font-size:15px}.v small{font-size:13px}`,
+    'battery-card': `.w{font-size:15px}span{font-size:14px}`,
+    'air-card': `ha-card{padding:11px 16px 11px}.hd{font-size:15px}.lab{font-size:22px}.mini{margin-top:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mi{flex-direction:column;align-items:flex-start;gap:0;border:0;padding:4px 10px;border-radius:10px;background:rgba(148,163,184,.08);font-size:14px}.mi:last-child{padding-bottom:4px}.mi b{font-size:24px}.mi small{font-size:14px}.unit{font-size:14px}`,
+    'net-card': `ha-card{padding:12px 16px 13px}.name{font-size:21px}.sub{font-size:16px;margin-top:0}.pill{font-size:15px;margin-top:5px;padding:3px 11px}.g{margin-top:9px}.bn{padding:6px 6px 7px}.bn .bv{font-size:44px!important;line-height:1}.bn .bl{font-size:16px;margin-top:2px}.row{font-size:16px;margin-top:8px}`,
+    'host-card': `ha-card{padding:12px 16px 13px}.name{font-size:21px}.sub{font-size:16px;margin-top:0}.pill{font-size:15px;margin-top:5px;padding:3px 11px}.tg{margin-top:9px}.bn{padding:6px 4px 7px}.bn .bv{font-size:44px;line-height:1}.bn .bl{font-size:16px;margin-top:2px}.foot{margin-top:9px}.k{padding:5px 10px}.k span{font-size:15px}.k b{font-size:18px}`,
+    'cost-card': `ha-card{padding:11px 16px 11px}.hd{font-size:15px}.pr{font-size:15px}.top{margin-top:4px}.kl{font-size:14px}.big{font-size:46px;line-height:1}.sub{font-size:15px;margin-top:2px}.kpi{padding:3px 10px}.kv{font-size:24px;line-height:1.1}.side{gap:5px}`,
+    'waste-card': `.hd{margin-bottom:6px}.k{font-size:16px;letter-spacing:1.6px}.wh{font-size:16px}.bn{padding:8px 16px 9px}.bn .rc{font-size:13px}.bn .sb{font-size:17px}.wk{margin-top:8px;padding-top:7px}.d{padding:4px 3px;gap:1px}.d .g{font-size:14px}.d .n{font-size:17px}.d .t{font-size:13px}.d .x{font-size:14px;padding:2px 0}`,
+    'heatpump-card': `ha-card{padding:11px 16px 12px}.hd{font-size:15px;margin-bottom:6px}.big{font-size:28px}.big small{font-size:16px}.sub{font-size:16px}.ch{margin-top:5px}.ch span{font-size:14px}.cs{margin-top:8px}.c{padding:7px 11px 8px}.cn{font-size:15px}.off{font-size:13px}.cv b{font-size:24px}.cv b.s{font-size:17px}.cv span{font-size:13px}.tank{margin-top:7px;padding:7px 12px}.tt b{font-size:26px}.tt small{font-size:15px}.tt div{font-size:15px}`,
+    'printer-card': `ha-card{padding:12px 16px 12px}.name{font-size:19px}.pill{font-size:14px}.cmp .inks{margin-top:5px}.ink{gap:2px}.pct{font-size:18px}.cmp .iname{font-size:13px}.cmp .cart{height:36px}`,
+    'receiver-card': `.hd{font-size:15px;margin-bottom:6px}.ampw{margin-bottom:6px}.badge{font-size:14px}.t{font-size:23px;margin-top:3px}.a{font-size:16px}.pg{margin-top:7px}.tr{margin:7px 0 2px}.vl{margin-top:6px}.pt{font-size:14px}.sv{font-size:15px}.sv b{font-size:17px}.lb{font-size:14px;margin:8px 0 4px}.src button{font-size:14px;padding:5px 4px}.grp span{font-size:13px}.grp button{font-size:15px}.modes button{font-size:15px}`,
+    'vacuum-card': `ha-card{padding:10px 16px}.nm{font-size:14px;letter-spacing:1.6px}.big{font-size:25px;line-height:1.1}.sub{font-size:15px}.flt{font-size:14px;line-height:1.25;margin-top:4px;padding:3px 10px}.flt button{font-size:13px}.nx{font-size:14px}.bt{font-size:14px;margin-top:4px}`
+  };
+  const SHEETS = {};
+  const sheet = (t) => { if (!SHEETS[t]) { SHEETS[t] = new CSSStyleSheet(); SHEETS[t].replaceSync(BIG[t]); } return SHEETS[t]; };
+  function walk(n, fn) { if (!n) return; if (n.nodeType === 1 && BIG[n.localName]) fn(n); if (n.shadowRoot) walk(n.shadowRoot, fn); for (const c of n.children || []) walk(c, fn); }
+  function big() {
+    const on = location.pathname === BIG_PATH;
+    walk(document.body, (el) => {
+      const sr = el.shadowRoot; if (!sr) return;
+      const sh = sheet(el.localName), has = sr.adoptedStyleSheets.includes(sh);
+      if (on && !has) sr.adoptedStyleSheets = [...sr.adoptedStyleSheets, sh];
+      else if (!on && has) sr.adoptedStyleSheets = sr.adoptedStyleSheets.filter((x) => x !== sh);
+    });
+  }
+  setInterval(big, 1500);
   // report della finestra sul TV (Android), per tarare lo zoom: scrive input_text.tv_viewport
   let rep = 0;
   setInterval(() => {
