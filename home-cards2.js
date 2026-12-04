@@ -235,8 +235,11 @@ ${g ? `<div class="gate"><div class="ic"><ha-icon icon="mdi:gate"></ha-icon></di
 class VacuumCard extends Base {
   _ents() { return [this._c.entity, this._c.battery, this._c.room, this._c.mop_type, this._c.schedule, this._c.fault, this._c.water_count, this._c.water_capacity, this._c.water_refill].filter(Boolean); }
   _water() { const c = this._c; if (!c.water_count || !c.water_capacity) return ''; const n = parseFloat(this._st(c.water_count)), k = parseFloat(this._st(c.water_capacity)); if (isNaN(n) || isNaN(k)) return ''; return n >= k ? 'Acqua pulita probabilmente finita: riempire' : n >= k - 1 ? 'Riempire l\'acqua pulita prima della prossima pulizia' : ''; }
-  _fault() { const c = this._c; if (!c.fault) return ''; const v = String(this._st(c.fault) || '').trim(); if (!v || ['0', 'unknown', 'unavailable', 'none', ''].includes(v.toLowerCase())) return ''; if (v === '210030' && c.water_refill) { const fs = this._h.states[c.fault], rs = this._h.states[c.water_refill]; const tr = rs ? Date.parse(rs.state) : NaN; if (fs && !isNaN(tr) && tr > Date.parse(fs.last_changed)) return ''; }
+  _fault() { const c = this._c; if (!c.fault) return ''; const v = String(this._st(c.fault) || '').trim(); if (!v || ['0', 'unknown', 'unavailable', 'none', ''].includes(v.toLowerCase()) || v === '100008') return ''; if (v === '210030' && c.water_refill) { const fs = this._h.states[c.fault], rs = this._h.states[c.water_refill]; const tr = rs ? Date.parse(rs.state) : NaN; if (fs && !isNaN(tr) && tr > Date.parse(fs.last_changed)) return ''; }
     const m = Object.assign({ 210030: 'Acqua pulita da riempire' }, c.faults || {}); return m[v] || 'Segnalazione del robot (codice ' + v + ')'; }
+  // 100008 = pulizia completata e rientro alla base: avviso verde, per 20 ore
+  _done() { const c = this._c; const fs = c.fault && this._h.states[c.fault]; if (!fs || String(fs.state).trim() !== '100008') return ''; const t = new Date(fs.last_changed), now = new Date(); if (now - t > 20 * 3600e3) return '';
+    const g = t.toDateString() === now.toDateString() ? 'oggi' : 'ieri'; return 'Pulizia completata ' + g + ' alle ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
   _mopLab(v) { return { 1: 'ASP.', 2: 'LAV.', 3: 'ASP.+LAV.', 4: 'ASP. poi LAV.', Sweep: 'ASP.', Mop: 'LAV.', 'Sweep Mop': 'ASP.+LAV.', 'Sweep Before Mopping': 'ASP. poi LAV.' }[v] || ''; }
   _next() {
     const c = this._c; if (!c.schedule) return null; let j; try { j = JSON.parse(this._st(c.schedule)); } catch (e) { return null; }
@@ -251,7 +254,7 @@ class VacuumCard extends Base {
     const room = this._st(c.room); const rmap = c.rooms || {};
     const run = s === 'cleaning', ret = s === 'returning';
     const lab = { docked: 'In base', cleaning: 'Pulizia in corso', returning: 'Rientro alla base', paused: 'In pausa', idle: 'In attesa', error: 'Errore' }[s] || 'Non disponibile';
-    const flt = run ? '' : (this._fault() || this._water());
+    const flt = run ? '' : (this._fault() || this._water()), ok = run || flt ? '' : this._done();
     const svg = `<svg viewBox="0 0 100 100" class="rb"><defs><radialGradient id="vr" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#111827"/></radialGradient></defs>
       ${run ? '<circle cx="50" cy="52" r="46" fill="none" stroke="rgba(251,191,36,.35)" stroke-width="2" stroke-dasharray="4 7" style="transform-origin:50px 52px;animation:spin 6s linear infinite"/>' : ''}
       <ellipse cx="50" cy="90" rx="30" ry="4" fill="rgba(0,0,0,.4)"/>
@@ -265,8 +268,9 @@ ha-card{display:flex;gap:14px;align-items:center;cursor:pointer}${run ? 'ha-card
 .mt{color:#fcd34d;font-weight:700;letter-spacing:.5px}.nx{font-size:12px;color:#b6c4cc;margin-top:3px}
 .bt{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:#b6c4cc}.bb{width:60px;height:5px;border-radius:3px;background:rgba(148,163,184,.15);overflow:hidden}.bb div{height:100%;background:${bat < 25 ? '#f87171' : '#4ade80'}}
 .flt{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#fbbf24;background:rgba(251,191,36,.12)}.flt ha-icon{--mdc-icon-size:15px}.flt button{all:unset;cursor:pointer;margin-left:4px;padding:1px 8px;border-radius:999px;background:rgba(251,191,36,.22);font-size:11px}
+.flt.ok{color:#4ade80;background:rgba(74,222,128,.12)}
 .go{all:unset;cursor:pointer;width:38px;height:38px;border-radius:12px;background:rgba(148,163,184,.10);display:flex;align-items:center;justify-content:center}.go ha-icon{--mdc-icon-size:20px;color:#cbd5e1}
-</style><ha-card>${svg}<div class="i"><div class="nm">${esc(c.name || 'Robot')}</div><div class="big">${lab}</div><div class="sub">${run ? [room ? esc(rmap[room] || room) : '', c.mop_type ? '<b class="mt">' + this._mopLab(this._st(c.mop_type)) + '</b>' : ''].filter(Boolean).join(' · ') : c.subtitle || ''}</div>${flt ? '<div class="flt"><ha-icon icon="mdi:alert"></ha-icon>' + esc(flt) + (c.water_refill ? '<button class="rf">Riempita</button>' : '') + '</div>' : ''}${this._next() ? '<div class="nx">Prossima: ' + esc(this._next()) + '</div>' : ''}
+</style><ha-card>${svg}<div class="i"><div class="nm">${esc(c.name || 'Robot')}</div><div class="big">${lab}</div><div class="sub">${run ? [room ? esc(rmap[room] || room) : '', c.mop_type ? '<b class="mt">' + this._mopLab(this._st(c.mop_type)) + '</b>' : ''].filter(Boolean).join(' · ') : c.subtitle || ''}</div>${flt ? '<div class="flt"><ha-icon icon="mdi:alert"></ha-icon>' + esc(flt) + (c.water_refill ? '<button class="rf">Riempita</button>' : '') + '</div>' : ''}${ok ? '<div class="flt ok"><ha-icon icon="mdi:check-circle"></ha-icon>' + esc(ok) + '</div>' : ''}${this._next() ? '<div class="nx">Prossima: ' + esc(this._next()) + '</div>' : ''}
 <div class="bt"><div class="bb"><div style="width:${isNaN(bat) ? 0 : bat}%"></div></div>${isNaN(bat) ? '' : Math.round(bat) + '%'}</div></div><button class="go" title="Pannello"><ha-icon icon="mdi:chevron-right"></ha-icon></button></ha-card>`;
     this.shadowRoot.querySelector('ha-card').onclick = () => c.navigation_path ? nav(c.navigation_path) : moreInfo(this, c.entity);
     const rf = this.shadowRoot.querySelector('.rf'); if (rf) rf.onclick = (e) => { e.stopPropagation(); this._h.callService('input_button', 'press', { entity_id: c.water_refill }); };
