@@ -1,6 +1,7 @@
 // room-climate-card
 // Card per stanza: temperatura grande, umidità piccola, +/- sul setpoint.
 // config: entity (climate.*), name, temperature_sensor?, humidity_sensor?, step?, readonly? (solo lettura, senza +/-: per la TV)
+//         ac? (climate.* del condizionatore della stanza: pulsante acceso/spento in alto; acceso = caldo da ottobre ad aprile, freddo negli altri mesi)
 class RoomClimateCard extends HTMLElement {
   setConfig(config) {
     if (!config.entity) throw new Error('entity richiesta');
@@ -74,11 +75,18 @@ class RoomClimateCard extends HTMLElement {
         .target small { font-size: 10px; color: #6f8590; font-weight: 400; letter-spacing: 1px; text-transform: uppercase; }
         .target.pending { color: #ffc070; }
         .heat .target:not(.pending) { color: #ffb070; }
+        .acb { all: unset; display: none; align-items: center; gap: 4px; margin-left: auto; margin-right: 6px; padding: 3px 9px 3px 7px; border-radius: 999px;
+               font-size: 11px; font-weight: 600; color: #9fb3bd; background: rgba(148,163,184,.10); cursor: pointer; white-space: nowrap; width: auto; height: auto; }
+        .acb ha-icon { --mdc-icon-size: 15px; }
+        .acb.on { color: #0b1115; background: #7dd3fc; }
+        .acb.on.heat { background: #fdba74; }
+        .acb.busy { opacity: .5; }
+        ha-card.hasac .acb { display: inline-flex; }
         ha-card.ro .set { justify-content: center; padding: 7px 3px; }
         ha-card.ro button { display: none; }
       </style>
       <ha-card>
-        <div class="top"><div class="name"></div><div class="badge"><ha-icon></ha-icon><span></span></div></div>
+        <div class="top"><div class="name"></div><button class="acb" aria-label="Condizionatore"><ha-icon icon="mdi:air-conditioner"></ha-icon><span></span></button><div class="badge"><ha-icon></ha-icon><span></span></div></div>
         <div class="mid"><div class="big"></div><div class="hum"><ha-icon icon="mdi:water-percent"></ha-icon><span></span></div></div>
         <div class="set">
           <button class="minus" aria-label="Diminuisci"><ha-icon icon="mdi:minus"></ha-icon></button>
@@ -93,6 +101,13 @@ class RoomClimateCard extends HTMLElement {
       ev.detail = { entityId: this._config.entity };
       this.dispatchEvent(ev);
     };
+    r.querySelector('.acb').addEventListener('click', (e) => {
+      e.stopPropagation(); const ac = this._config.ac, st = ac && this._hass.states[ac]; if (!st) return;
+      const m = new Date().getMonth(), winter = m >= 9 || m <= 3;
+      const b = e.currentTarget; b.classList.add('busy'); setTimeout(() => b.classList.remove('busy'), 6000);
+      if (st.state === 'off') this._hass.callService('climate', 'set_hvac_mode', { entity_id: ac, hvac_mode: winter ? 'heat' : 'cool' });
+      else this._hass.callService('climate', 'turn_off', { entity_id: ac });
+    });
     r.querySelector('.top').addEventListener('click', more);
     r.querySelector('.mid').addEventListener('click', more);
     this._built = true;
@@ -135,7 +150,11 @@ class RoomClimateCard extends HTMLElement {
     const action = a.hvac_action;
     const off = st.state === 'off';
     const mode = off ? 'off' : (action === 'heating' ? 'heat' : action === 'cooling' ? 'cool' : 'idle');
-    card.className = mode + (c.readonly ? ' ro' : '');
+    card.className = mode + (c.readonly ? ' ro' : '') + (c.ac ? ' hasac' : '');
+    if (c.ac) { const as = this._hass.states[c.ac], am = as ? as.state : 'unavailable', b = r.querySelector('.acb');
+      const L = { off: 'clima spento', heat: 'clima caldo', cool: 'clima freddo', dry: 'deumidifica', fan_only: 'ventola', auto: 'clima auto', unavailable: 'clima n.d.' };
+      b.className = 'acb' + (am !== 'off' && am !== 'unavailable' ? ' on' + (am === 'heat' ? ' heat' : '') : '') + (b.classList.contains('busy') ? ' busy' : '');
+      b.querySelector('span').textContent = L[am] || am; }
 
     r.querySelector('.big').innerHTML = `${this._fmt(cur)}<span class="deg">°</span>`;
     const h = r.querySelector('.hum');
