@@ -54,7 +54,7 @@
       #tv-dock .sep{width:1px;align-self:stretch;margin:4px 3px;background:rgba(148,163,184,.25)}
       #tv-dock button.act{color:#fcd34d}#tv-dock button.off{color:#fca5a5}
     </style>` + PAGES.map(([p, l, i]) => `<button data-p="${p}"><ha-icon icon="${i}"></ha-icon>${l}</button>`).join('') +
-      `<span class="sep"></span><button class="act" data-a="music"><ha-icon icon="mdi:play-pause"></ha-icon>Musica</button><button class="off" data-a="tv"><ha-icon icon="mdi:television-off"></ha-icon>Spegni TV</button>`;
+      `<span class="sep"></span><button class="act" data-a="music"><ha-icon icon="mdi:play-pause"></ha-icon>Play/Pausa</button><button class="off" data-a="tv"><ha-icon icon="mdi:television-off"></ha-icon>Spegni TV</button>`;
     dock.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
       if (b.dataset.p) go(b.dataset.p);
