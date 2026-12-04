@@ -1,4 +1,5 @@
-/* energy-hud-card — cruscotto energia 01ENG per Home Assistant */
+/* energy-hud-card — cruscotto energia 01ENG per Home Assistant
+   split: { extra: [sensori di energia in più] } → riquadri «Apparecchi oggi» (dispositivi della configurazione Energia + extra) e «Fondo oggi» (consumo totale meno apparecchi) */
 const HUD_CSS = `
 :host{display:block}
 ha-card{display:block}
@@ -32,7 +33,24 @@ if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
 }
 getCardSize() { return 6; }
 getGridOptions() { return { columns: 12, min_columns: 6, rows: 'auto' }; }
-set hass(h) { this._h = h; this._render(); }
+set hass(h) { this._h = h; if (this._c.split && !this._sb && Date.now() - (this._st || 0) > 600000) this._loadSplit(); this._render(); }
+// consumo di oggi diviso fra apparecchi misurati (dispositivi della configurazione Energia + split.extra) e consumo di fondo (il resto)
+async _loadSplit() {
+this._sb = true; this._st = Date.now();
+try {
+const h = this._h, p = await h.callWS({ type: 'energy/get_prefs' });
+const src = p.energy_sources || [], g = src.find((x) => x.type === 'grid') || {}, so = src.filter((x) => x.type === 'solar'), ba = src.filter((x) => x.type === 'battery');
+const dev = (p.device_consumption || []).map((d) => d.stat_consumption).concat((this._c.split.extra || []));
+const imp = [g.stat_energy_from].filter(Boolean), exp = [g.stat_energy_to].filter(Boolean), pv = so.map((x) => x.stat_energy_from), bo = ba.map((x) => x.stat_energy_from), bi = ba.map((x) => x.stat_energy_to);
+const ids = [...new Set([...imp, ...exp, ...pv, ...bo, ...bi, ...dev].filter(Boolean))];
+const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+const r = await h.callWS({ type: 'recorder/statistics_during_period', start_time: t0.toISOString(), statistic_ids: ids, period: 'hour', types: ['change'] });
+const sum = (l) => l.reduce((a, id) => a + (r[id] || []).reduce((b, x) => b + Math.max(0, x.change || 0), 0), 0);
+const tot = Math.max(0, sum(imp) + sum(pv) - sum(exp) + sum(bo) - sum(bi)), app = Math.min(tot, sum(dev));
+this._split = { tot, app, base: Math.max(0, tot - app) };
+} catch (e) { this._split = null; }
+this._sb = false; this._last = null; this._render();
+}
 _kw(id) {
 if (!id || !this._h) return null;
 const s = this._h.states[id];
@@ -164,6 +182,7 @@ const html = `${c.scale ? "<style>.lbl{font-size:12.5px!important;letter-spacing
 ${st('Prodotta oggi', pvToday.toFixed(1).replace('.', ','), 'kWh', (c.solar_today || [])[0], pct, C.pv)}
 ${c.forecast_today ? st('Previsione', fc === null ? '—' : fc.toFixed(0), 'kWh', c.forecast_today, fc ? Math.min(100, (fc - (fcRem || 0)) / fc * 100) : 0, '#ffe08a') : ''}
 ${st('Autonomia', Math.round(self), '%', c.home, self, C.bat)}
+${c.split && this._split ? st('Apparecchi oggi', this._split.app.toFixed(1).replace('.', ','), 'kWh · ' + Math.round(this._split.tot ? this._split.app / this._split.tot * 100 : 0) + '%', '', this._split.tot ? this._split.app / this._split.tot * 100 : 0, C.hp) + st('Fondo oggi', this._split.base.toFixed(1).replace('.', ','), 'kWh · ' + Math.round(this._split.tot ? this._split.base / this._split.tot * 100 : 0) + '%', '', this._split.tot ? this._split.base / this._split.tot * 100 : 0, '#94a3b8') : ''}
 ${c.tariff ? st('Fascia', fascia, '', c.tariff) : ''}
 </div>${svg}</ha-card>`;
 if (this._last === html) return;
