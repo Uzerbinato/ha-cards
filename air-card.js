@@ -53,7 +53,8 @@ const AC_CSS = `
   .mini{margin-top:6px;display:flex;flex-direction:column;gap:3px}
   .mi{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--secondary-text-color);border-bottom:1px solid rgba(148,163,184,.10);padding-bottom:3px;cursor:pointer}
   .mi:last-child{border-bottom:0;padding-bottom:0}
-  .mi b{font-size:15px;font-weight:600;color:var(--primary-text-color);font-variant-numeric:tabular-nums}
+  .mi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mi b{white-space:nowrap;flex:none;font-size:15px;font-weight:600;color:var(--primary-text-color);font-variant-numeric:tabular-nums}
   .mi small{font-size:11px;font-weight:500;color:var(--secondary-text-color)}
   .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--secondary-text-color);margin-top:8px}
   .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
