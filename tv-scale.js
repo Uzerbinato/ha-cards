@@ -52,8 +52,10 @@
   const SHEETS = {};
   const sheet = (t) => { if (!SHEETS[t]) { SHEETS[t] = new CSSStyleSheet(); SHEETS[t].replaceSync(BIG[t]); } return SHEETS[t]; };
   function walk(n, fn) { if (!n) return; if (n.nodeType === 1 && BIG[n.localName]) fn(n); if (n.shadowRoot) walk(n.shadowRoot, fn); for (const c of n.children || []) walk(c, fn); }
+  let applied = false;
   function big() {
     const on = location.pathname === BIG_PATH;
+    if (!on && !applied) return; applied = on;
     walk(document.body, (el) => {
       const sr = el.shadowRoot; if (!sr) return;
       const sh = sheet(el.localName), has = sr.adoptedStyleSheets.includes(sh);
