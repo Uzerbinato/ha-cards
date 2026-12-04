@@ -50,6 +50,11 @@ const AC_CSS = `
   .kl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--secondary-text-color)}
   .kv{font-size:16px;font-weight:600;color:var(--primary-text-color);margin-top:2px;font-variant-numeric:tabular-nums}
   .kv small{font-size:11px;font-weight:500;color:var(--secondary-text-color)}
+  .mini{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+  .mi{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--secondary-text-color);border-bottom:1px solid rgba(148,163,184,.10);padding-bottom:3px;cursor:pointer}
+  .mi:last-child{border-bottom:0;padding-bottom:0}
+  .mi b{font-size:15px;font-weight:600;color:var(--primary-text-color);font-variant-numeric:tabular-nums}
+  .mi small{font-size:11px;font-weight:500;color:var(--secondary-text-color)}
   .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--secondary-text-color);margin-top:8px}
   .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 `;
@@ -96,6 +101,11 @@ class AirCard extends HTMLElement {
       <circle cx="${cx}" cy="${cx}" r="${R}" fill="none" stroke="rgba(148,163,184,.14)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${arc} ${C}"/>
       <circle cx="${cx}" cy="${cx}" r="${R}" fill="none" stroke="${lv.color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, frac * arc)} ${C}" style="filter:drop-shadow(0 0 6px ${lv.color}66);transition:stroke-dasharray .8s"/></svg>
       <div class="val"><div class="big" style="font-size:${Math.round(size * 0.25)}px">${acThou(v)}</div><div class="unit">ppm CO₂</div></div></div>`;
+  }
+  // elenco compatto (modo compact): una riga per valore, sta anche a mezza larghezza
+  _mini(t, u, b) {
+    const c = this._c, r = (e, l, v) => `<div class="mi" data-e="${acEsc(e)}"><span>${l}</span><b>${v}</b></div>`;
+    return `<div class="mini">${c.temperature ? r(c.temperature, 'Temperatura', acFmt(t, 1) + '<small> °C</small>') : ''}${c.humidity ? r(c.humidity, 'Umidità', acFmt(u) + '<small> %</small>') : ''}${c.battery ? r(c.battery, 'Batteria', acFmt(b) + '<small> %</small>') : ''}</div>`;
   }
   _kpis(t, u, b) {
     const c = this._c;
@@ -168,7 +178,7 @@ class AirCard extends HTMLElement {
     const peak = vals.length ? Math.max(...vals) : null, mean = vals.length ? vals.reduce((a, x) => a + x, 0) / vals.length : null;
     let body = '';
     if (m === 'compact') {
-      body = `<div style="display:flex;gap:14px;align-items:center;margin-top:6px">${this._ring(v, 92)}<div style="flex:1;min-width:0"><div class="lab" style="color:${lv.color}">${acEsc(lv.label)}</div>${this._kpis(t, u, b)}</div></div>`;
+      body = `<div style="display:flex;gap:14px;align-items:center;margin-top:6px">${this._ring(v, 92)}<div style="flex:1;min-width:0"><div class="lab" style="color:${lv.color}">${acEsc(lv.label)}</div>${this._mini(t, u, b)}</div></div>`;
     } else if (m === 'day') {
       body = `<div style="display:flex;gap:18px;align-items:center;margin-top:8px">${this._ring(v, 132)}
         <div style="flex:1;min-width:0"><div class="lab" style="color:${lv.color};font-size:18px">${acEsc(lv.label)}</div>

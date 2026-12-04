@@ -1,26 +1,23 @@
 // cost-card · spesa per l'energia prelevata dalla rete: oggi e mese in corso
 //   Prende il contatore di prelievo e il prezzo dalla configurazione Energia di Home Assistant
 //   (energy/get_prefs) e i kWh dalle statistiche del recorder, quindi segue da sola i cambi di prezzo.
+//   Modo compatto, pensato per stare a mezza larghezza accanto ad air-card compact.
 //   config: name (default 'Spesa energia'), price (€/kWh, facoltativo: sostituisce quello della configurazione Energia)
 const CC_CSS = `
   :host{display:block}
   ha-card{overflow:hidden;padding:14px 16px 14px;height:100%;box-sizing:border-box;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,0) 40%),var(--ha-card-background,var(--card-background-color));}
   .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--secondary-text-color)}
   .pr{letter-spacing:.04em;text-transform:none}
-  .top{display:flex;gap:14px;align-items:stretch;margin-top:10px}
+  .top{display:flex;gap:12px;align-items:center;margin-top:8px}
   .main{flex:1.1;min-width:0}
   .kl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--secondary-text-color)}
   .big{font-size:34px;font-weight:700;line-height:1.05;color:var(--primary-text-color);font-variant-numeric:tabular-nums;margin-top:2px}
   .big i,.kv i{font-style:normal;font-size:.55em;font-weight:500;color:var(--secondary-text-color);margin-left:3px}
   .sub{font-size:11px;color:var(--secondary-text-color);margin-top:3px;font-variant-numeric:tabular-nums}
   .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-  .kpi{background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.12);border-radius:10px;padding:6px 10px}
+  .kpi{background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.12);border-radius:10px;padding:5px 10px}
+  .kl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kv{font-size:17px;font-weight:600;color:var(--primary-text-color);margin-top:1px;font-variant-numeric:tabular-nums}
-  .bars{display:flex;align-items:flex-end;gap:2px;height:30px;margin-top:10px}
-  .bars div{flex:1;border-radius:2px 2px 0 0;background:linear-gradient(180deg,#fbbf24,#f59e0b88);min-height:2px}
-  .bars div.f{background:rgba(148,163,184,.12)}
-  .bars div.t{background:linear-gradient(180deg,#fde68a,#fbbf24);box-shadow:0 0 8px #fbbf2466}
-  .ax{display:flex;justify-content:space-between;font-size:9px;color:var(--secondary-text-color);margin-top:3px}
   .ld{color:var(--secondary-text-color);font-size:13px;padding:14px 0}
 `;
 const ccEur = (v, d = 2) => (v === null || isNaN(v) ? '–' : (v < 0 ? '-' : '') + Math.abs(v).toFixed(d).split('.').map((s, i) => (i ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, "'"))).join(','));
@@ -61,24 +58,17 @@ class CostCard extends HTMLElement {
     let body;
     if (!d) body = `<div class="ld">${this._err || 'Caricamento…'}</div>`;
     else {
-      const p = d.price, byDay = {};
-      d.days.forEach((x) => { byDay[new Date(x.t).getDate()] = x.k * p; });
-      const td = new Date().getDate(), mx = Math.max(0.01, ...Object.values(byDay));
-      let bars = '';
-      for (let i = 1; i <= d.dim; i++) {
-        const v = byDay[i];
-        bars += i > td ? '<div class="f"></div>' : `<div class="${i === td ? 't' : ''}" style="height:${Math.max(6, (v || 0) / mx * 100)}%" title="${i}: ${ccEur(v || 0)} €"></div>`;
-      }
+      const p = d.price;
       body = `<div class="top">
-          <div class="main"><div class="kl">Oggi</div><div class="big">${ccEur(d.today * p)}<i>€</i></div><div class="sub">${ccKwh(d.today)} kWh dalla rete</div></div>
+          <div class="main"><div class="kl">Oggi</div><div class="big">${ccEur(d.today * p)}<i>€</i></div><div class="sub">${ccKwh(d.today)} kWh dalla rete</div><div class="sub">mese ${ccKwh(d.month)} kWh</div></div>
           <div class="side">
             <div class="kpi"><div class="kl">${d.mese}</div><div class="kv">${ccEur(d.month * p)}<i>€</i></div></div>
-            <div class="kpi"><div class="kl">Previsione mese</div><div class="kv">${d.fc === null ? '–' : ccEur(d.fc * p, 0)}<i>€</i></div></div>
+            <div class="kpi"><div class="kl">Stima mese</div><div class="kv">${d.fc === null ? '–' : ccEur(d.fc * p, 0)}<i>€</i></div></div>
           </div></div>
-        <div class="bars">${bars}</div><div class="ax"><span>1</span><span>${ccKwh(d.month)} kWh nel mese</span><span>${d.dim}</span></div>`;
+`;
     }
     this.shadowRoot.innerHTML = `<style>${CC_CSS}</style><ha-card><div class="hd"><span>${c.name}</span>${d ? `<span class="pr">${ccEur(d.price, 3)} €/kWh</span>` : ''}</div>${body}</ha-card>`;
   }
 }
 customElements.define('cost-card', CostCard);
-(window.customCards = window.customCards || []).push({ type: 'cost-card', name: 'Spesa energia', description: 'Spesa per l\'energia prelevata dalla rete: oggi, mese in corso, previsione e barre giornaliere' });
+(window.customCards = window.customCards || []).push({ type: 'cost-card', name: 'Spesa energia', description: 'Spesa per l\'energia prelevata dalla rete: oggi, mese in corso e stima del mese' });
