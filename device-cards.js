@@ -106,6 +106,18 @@ class PrinterCard extends HTMLElement {
 }
 customElements.define('printer-card', PrinterCard);
 
+// numero grande al posto del tachimetro: valore colorato per soglia, unità piccola, etichetta e barretta di riempimento
+const BIGN_CSS = `.bn{position:relative;text-align:center;padding:10px 6px 9px;border-radius:14px;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.05),rgba(148,163,184,.04) 70%);border:1px solid rgba(148,163,184,.1);cursor:pointer;overflow:hidden}
+  .bn .bv{font-size:34px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+  .bn .bv small{font-size:15px;font-weight:600;color:var(--secondary-text-color);margin-left:2px;letter-spacing:0}
+  .bn .bl{font-size:13px;color:var(--secondary-text-color);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bn .bb{position:absolute;left:0;bottom:0;height:3px;border-radius:0 3px 3px 0;opacity:.85}`;
+const bign = (v, max, col, unit, label, warn, alarm, d = 0, e = '') => {
+  const cc = v === null ? '#64748b' : alarm != null && v >= alarm ? '#f87171' : warn != null && v >= warn ? '#fbbf24' : col;
+  const k = v === null ? 0 : Math.max(0, Math.min(1, v / max));
+  return `<div class="bn" data-e="${esc(e)}"><div class="bv" style="color:${cc}">${fmt(v, d)}<small>${unit}</small></div><div class="bl">${label}</div><div class="bb" style="width:${(k * 100).toFixed(1)}%;background:${cc}"></div></div>`;
+};
+
 class NetCard extends HTMLElement {
   setConfig(c) { this._c = Object.assign({ nominal_down: 200, nominal_up: 20 }, c); if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
   getCardSize() { return 4; }
@@ -123,7 +135,7 @@ class NetCard extends HTMLElement {
     const flow = net ? 'flow' : '';
     this.shadowRoot.innerHTML = `<style>${DC_CSS}
       .art{width:150px;height:96px}
-      .g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px} ${TACHO_CSS}
+      .g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px} ${BIGN_CSS} .g .bn .bv{font-size:38px}
       .gauge{position:relative;text-align:center;padding:10px 6px 8px;border-radius:16px;background:rgba(148,163,184,.07)}
       .gauge svg{width:100%;max-width:150px;height:auto}
       .gv{position:absolute;left:0;right:0;top:42%;font-size:22px;font-weight:600;color:var(--primary-text-color)} .gv small{font-size:12px;color:var(--secondary-text-color);font-weight:500}
@@ -141,8 +153,7 @@ class NetCard extends HTMLElement {
         <path d="M122 14 a20 20 0 0 1 28 0 M127 19 a13 13 0 0 1 18 0" stroke="${rt ? '#38bdf8' : '#94a3b8'}" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`}
       </div><div class="meta"><div class="name">${esc(c.name || 'Rete e internet')}</div><div class="sub">${esc(c.subtitle || 'Fibra FTTC · router Be Byte')}</div>
       <div class="pill ${state[1]}"><span class="dot"></span>${state[0]}</div></div></div>
-      <div class="g"><div class="tc">${tacho(d, c.nominal_down, '#22d3ee')}<div class="tv">${fmt(d)}<small> Mbit/s</small></div><div class="tl">Download · su ${c.nominal_down}</div></div>
-        <div class="tc">${tacho(u, c.nominal_up, '#a78bfa')}<div class="tv">${fmt(u)}<small> Mbit/s</small></div><div class="tl">Upload · su ${c.nominal_up}</div></div></div>
+      <div class="g">${bign(d, c.nominal_down, '#22d3ee', ' Mbit/s', 'Download · su ' + c.nominal_down, null, null, 0, c.download)}${bign(u, c.nominal_up, '#a78bfa', ' Mbit/s', 'Upload · su ' + c.nominal_up, null, null, 0, c.upload)}</div>
       <div class="row"><span>Latenza <b>${fmt(lat)} ms</b></span><span>Pacchetti persi <b>${fmt(loss)}%</b></span><span>Dispositivi Wi-Fi <b>${fmt(cl)}</b></span></div></ha-card>`;
   }
 }
@@ -167,7 +178,7 @@ class HostCard extends HTMLElement {
       <div class="trk"><div class="bf" style="width:${x === null ? 0 : Math.min(100, (x / max) * 100)}%;background:${col(x, w, a)}"></div></div></div>`;
     const art = c.image ? `<div class="art" style="${c.image === false ? 'display:none' : ''}"><img src="${esc(c.image)}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))"></div>` : '';
     this.shadowRoot.innerHTML = `<style>${DC_CSS}
-      .tg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px} ${TACHO_CSS}
+      .tg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px} ${BIGN_CSS}
       .row{cursor:pointer} .rl{display:flex;justify-content:space-between;font-size:12px;color:var(--secondary-text-color);margin-bottom:5px} .rl b{color:var(--primary-text-color);font-weight:600;font-size:13px}
       .trk{height:7px;border-radius:99px;background:rgba(148,163,184,.14);overflow:hidden} .bf{height:100%;border-radius:99px;transition:width .6s;box-shadow:0 0 10px rgba(245,181,68,.35)}
       .foot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
@@ -175,10 +186,10 @@ class HostCard extends HTMLElement {
     </style><ha-card><div class="top">${art}<div class="meta">
       <div class="name">${esc(c.name || 'Server')}</div><div class="sub">${esc(c.subtitle || '')}${ip ? ` · ${esc(ip)}` : ''}</div>
       <div class="pill ${online ? 'ok' : 'off'}"><span class="dot"></span>${online ? 'In funzione' : 'Non raggiungibile'}</div></div></div>
-      <div class="tg">${[['CPU','cpu',v.cpu,'%',100,60,85,0],[c.temp_label || 'Temperatura','temp',v.temp,(u('temp') === '%' ? '%' : ' °C'),100,70,85,0],['Memoria','mem',v.mem,'%',100,75,90,0],['Disco','disk',v.disk,'%',100,80,92,0]].map(([l,k,x,un,mx,w,a]) => `<div class="tc row" data-e="${esc(c[k] || '')}">${tacho(x, mx, '#f5b544', w, a)}<div class="tv">${fmt(x)}<small>${un}</small></div><div class="tl">${l}</div></div>`).join('')}</div>
+      <div class="tg">${[['CPU','cpu',v.cpu,'%',100,60,85],[c.temp_label || 'Temperatura','temp',v.temp,(u('temp') === '%' ? '%' : '°'),100,70,85],['Memoria','mem',v.mem,'%',100,75,90],['Disco','disk',v.disk,'%',100,80,92]].map(([l,k,x,un,mx,w,a]) => bign(x, mx, '#f5b544', un, l, w, a, 0, c[k] || '')).join('')}</div>
       <div class="foot"><div class="k"><span>Acceso da</span><b>${up}</b></div><div class="k"><span>Carico 5 min</span><b>${fmt(v.load, 2)}</b></div>
       <div class="k"><span>Rete ↓ / ↑</span><b>${fmt(v.ni, 1)} / ${fmt(v.no, 1)} ${esc(u('net_in'))}</b></div></div></ha-card>`;
-    this.shadowRoot.querySelectorAll('.row').forEach((el) => el.dataset.e && el.addEventListener('click', () => this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: el.dataset.e } }))));
+    this.shadowRoot.querySelectorAll('.row, .bn').forEach((el) => el.dataset.e && el.addEventListener('click', () => this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: el.dataset.e } }))));
   }
 }
 customElements.define('host-card', HostCard);
