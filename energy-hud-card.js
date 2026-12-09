@@ -148,9 +148,24 @@ bat: 'M16 20H8V6h8m.67-2H15V2H9v2H7.33A1.33 1.33 0 0 0 6 5.33v15.34C6 21.4 6.6 2
 grid: 'M8.28 5.45 6.5 4.55 7.76 2h8.47l1.27 2.55-1.78.89L15 4H9l-.72 1.45M18.62 8h-4.53l-.79-3h-2.6l-.79 3H5.38L4.1 10.55l1.79.89.73-1.44h10.76l.72 1.45 1.79-.89L18.62 8m-.85 14H15.7l-.24-.9L12 15.9l-3.47 5.2-.23.9H6.23L9.89 8h2.07l-.36 1.35L12 10l.4-.65L12.04 8h2.07l3.66 14M11.5 13.5l-.65-.98-1.08 4.04 1.73-3.06m1.33.17-.58.83 1.75 3.06-1.17-3.89Z',
 home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5Z',
 hp: 'M2 3h20v14H2V3m2 2v10h16V5H4m3 13h10v2H7v-2m5-11a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
+plug: 'M16 7V3h-2v4h-4V3H8v4c-1.1 0-2 .9-2 2v5.5L9.5 18v3h5v-3l3.5-3.5V9c0-1.1-.9-2-2-2Z',
+ac: 'M6 6h12a2 2 0 0 1 2 2v4H4V8a2 2 0 0 1 2-2m1 3v1h10V9H7m-1 6 1.5 4h-2L4 15h2m6 0v4h-1.5v-4H12m6 0-1.5 4h-2L16 15h2Z',
+base: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 2a7 7 0 0 1 7 7h-3l-4-4-4 4H5a7 7 0 0 1 7-7m-7 9h3.8l3.2-3.2 3.2 3.2H19a7 7 0 0 1-14 0Z',
 ev: 'M19.77 7.23 19.78 7.22 16.06 3.5 15 4.56l2.11 2.11A2.5 2.5 0 0 0 17.5 11.5c.36 0 .69-.08 1-.21v7.21a1 1 0 1 1-2 0V14a2 2 0 0 0-2-2h-1V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v16h10v-7.5h1.5v5a2.5 2.5 0 0 0 5 0V9c0-.69-.28-1.32-.73-1.77M12 10H6V5h6v5m-4 9v-4.5H6L10 7v5h2l-4 7Z',
 };
-const C = { pv: '#FFC14D', bat: '#3DDBB0', imp: '#8AB4F8', exp: '#7CFFB2', home: '#CFE3EA', hp: '#64B5F6', ev: '#C792EA' };
+const C = { pv: '#FFC14D', bat: '#3DDBB0', imp: '#8AB4F8', exp: '#7CFFB2', home: '#CFE3EA', hp: '#64B5F6', ev: '#C792EA', app: '#F6A35C', ac: '#4DD0E1', base: '#94a3b8' };
+// hp_node:false → niente nodo pompa di calore; base_name → nome del nodo «Fondo»
+// loads: [{name, power:[sensori], color, icon:'plug'|'ac'|'hp'}] + base:true → nodi in basso «Casa → carichi» e «Fondo» (casa meno carichi misurati)
+let outs = null;
+if (c.loads) {
+const sum = (ids) => [].concat(ids || []).reduce((a, id) => a + Math.max(0, this._kw(id) || 0), 0);
+outs = [];
+if (c.heat_pump && c.hp_node !== false) outs.push({ id: c.heat_pump, name: c.heat_pump_name || 'Pompa di calore', icon: I.hp, col: C.hp, kw: pdc });
+c.loads.forEach((l) => outs.push({ id: [].concat(l.power)[0], name: l.name, icon: I[l.icon] || I.plug, col: l.color || C[l.icon === 'ac' ? 'ac' : 'app'], kw: sum(l.power) }));
+if (c.base !== false) { const k = Math.max(0, home - outs.reduce((a, o) => a + o.kw, 0)); outs.push({ id: c.home, name: c.base_name || 'Fondo', icon: I.base, col: C.base, kw: k, sub: home > 0.02 ? Math.round(k / home * 100) + '%' : '' }); }
+const n = outs.length, x0 = n > 3 ? 62 : 110, x1 = 400 - x0;
+outs.forEach((o, i) => { o.x = n === 1 ? 200 : Math.round(x0 + (x1 - x0) * i / (n - 1)); if (o.sub === undefined) o.sub = home > 0.02 && o.kw > 0.02 ? Math.round(o.kw / home * 100) + '%' : ''; });
+}
 const gridKw = imp > 0.02 ? imp : -exp;
 const halo = (col) => `<radialGradient id="halo_${col.slice(1)}"><stop offset="55%" stop-color="${col}" stop-opacity=".16"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
 const svg = `
@@ -165,14 +180,13 @@ ${flow('M172 72 C118 76 80 100 74 128', s2b, C.pv)}
 ${flow('M228 72 C282 76 320 100 326 128', s2g, C.exp)}
 ${flow('M106 168 L158 168', b2h, C.bat)}
 ${flow('M294 168 L242 168', g2h, C.imp)}
-${flow('M188 208 C178 228 150 236 140 248', pdc, C.hp)}
-${c.ev ? flow('M212 208 C222 228 250 236 260 248', ev || 0, C.ev) : ''}
+${outs ? outs.map((o) => flow(`M200 206 C200 228 ${o.x} 224 ${o.x} 248`, o.kw || 0, o.col)).join('') : flow('M188 208 C178 228 150 236 140 248', pdc, C.hp) + (c.ev ? flow('M212 208 C222 228 250 236 260 248', ev || 0, C.ev) : '')}
 ${node(c.solar, 200, 64, 30, C.pv, I.sun, pv, 'Fotovoltaico', `${Math.round(pv / c.pv_peak * 100)}% picco`, pv / c.pv_peak, true)}
 ${node(c.battery_soc || c.battery, 70, 168, 30, C.bat, I.bat, bat === 0 ? 0 : bat, 'Batterie', soc === null ? '' : `${Math.round(soc)}% · ${bat > 0.02 ? 'carica' : bat < -0.02 ? 'scarica' : 'riposo'}`, soc === null ? 0 : soc / 100, false, soc === null ? undefined : soc / 100)}
 ${node(c.grid_import, 330, 168, 30, imp > 0.02 ? C.imp : C.exp, I.grid, gridKw, 'Rete', imp > 0.02 ? 'prelievo' : exp > 0.02 ? 'immissione' : 'in equilibrio')}
 ${node(c.home, 200, 168, 38, '#CFE3EA', I.home, home, 'Casa', `autonomia ${Math.round(self)}%`, self / 100)}
-${node(c.heat_pump, 128, 270, 22, C.hp, I.hp, pdc, 'Pompa di calore', '')}
-${c.ev ? node(c.ev, 272, 270, 22, C.ev, I.ev, ev === null && evSoc !== null ? 0 : ev, 'Auto', evSoc !== null ? Math.round(evSoc) + '%' + (ev > 0.02 ? ' · ricarica' : '') : ev === null ? 'non collegata' : '', evSoc !== null ? evSoc / 100 : undefined) : ''}
+${outs ? outs.map((o) => node(o.id, o.x, 270, 22, o.col, o.icon, o.kw, o.name, o.sub)).join('') : node(c.heat_pump, 128, 270, 22, C.hp, I.hp, pdc, 'Pompa di calore', '')}
+${!outs && c.ev ? node(c.ev, 272, 270, 22, C.ev, I.ev, ev === null && evSoc !== null ? 0 : ev, 'Auto', evSoc !== null ? Math.round(evSoc) + '%' + (ev > 0.02 ? ' · ricarica' : '') : ev === null ? 'non collegata' : '', evSoc !== null ? evSoc / 100 : undefined) : ''}
 </svg>`;
 const pct = fc ? Math.min(100, pvToday / fc * 100) : 0;
 const st = (k, v, u, id, bar, col) => `<div class="st" data-e="${id || ''}"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div>${bar !== undefined ? `<div class="bar"><b style="width:${bar}%;background:${col};box-shadow:0 0 8px ${col}"></b></div>` : ''}</div>`;
