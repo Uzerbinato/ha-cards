@@ -163,7 +163,7 @@ outs = [];
 if (c.heat_pump && c.hp_node !== false) outs.push({ id: c.heat_pump, name: c.heat_pump_name || 'Pompa di calore', icon: I.hp, col: C.hp, kw: pdc });
 c.loads.forEach((l) => outs.push({ id: [].concat(l.power)[0], name: l.name, icon: I[l.icon] || I.plug, col: l.color || C[l.icon === 'ac' ? 'ac' : 'app'], kw: sum(l.power) }));
 if (c.base !== false) { const k = Math.max(0, home - outs.reduce((a, o) => a + o.kw, 0)); outs.push({ id: c.home, name: c.base_name || 'Fondo', icon: I.base, col: C.base, kw: k, sub: home > 0.02 ? Math.round(k / home * 100) + '%' : '' }); }
-const n = outs.length, x0 = n > 3 ? 62 : 110, x1 = 400 - x0;
+const n = outs.length, x0 = n > 3 ? 50 : n === 3 ? 72 : 120, x1 = 400 - x0;
 outs.forEach((o, i) => { o.x = n === 1 ? 200 : Math.round(x0 + (x1 - x0) * i / (n - 1)); if (o.sub === undefined) o.sub = home > 0.02 && o.kw > 0.02 ? Math.round(o.kw / home * 100) + '%' : ''; });
 }
 const gridKw = imp > 0.02 ? imp : -exp;
